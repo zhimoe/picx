@@ -15,21 +15,23 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
     "check": "npm run typecheck && npm run test && npm run build",
-    "worker:dev": "npm run build && wrangler dev",
-    "deploy": "npm run build && wrangler deploy"
+    "worker:dev": "npm run build && cf dev",
+    "deploy": "npm run build && cf deploy"
   },
   "dependencies": {
     "solid-js": "^1.9.19"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261117.1",
+    "cf": "^1.1.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8",
     "vite-plugin-solid": "^2.11.16",
-    "wrangler": "^4.163.0"
+    "wrangler": "^4.173.1"
   },
   "allowScripts": {
     "esbuild@0.28.2": true,
-    "workerd@1.20261116.1": true
+    "fsevents@2.3.3": true,
+    "workerd@1.20261208.1": true
   }
 }

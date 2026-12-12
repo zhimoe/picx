@@ -80,8 +80,8 @@ npm run worker:dev
 | `npm run typecheck` | 类型检查（前端 + Worker） |
 | `npm test` | 运行辅助函数测试 |
 | `npm run check` | 类型检查 + 测试 + 构建 |
-| `npm run worker:dev` | 构建并运行真实 Worker（读取 `.dev.vars`） |
-| `npm run deploy` | 构建并部署到 Cloudflare |
+| `npm run worker:dev` | 构建并通过 `cf dev` 运行真实 Worker（读取 `.dev.vars`） |
+| `npm run deploy` | 构建并通过 `cf deploy` 部署到 Cloudflare |
 
 ## GitHub Token 怎么选
 
@@ -109,16 +109,31 @@ npm run worker:dev
 
 ## 部署到 Cloudflare Workers
 
+部署使用 Cloudflare CLI（`cf`）。`cf` 已通过 devDependencies 安装，下面的
+`npx cf` 会使用项目内的版本，不需要全局安装。`cf` 对非 Vite Worker 仍会调用
+Wrangler 作为 bundler，所以 `wrangler` 也保留在 devDependencies；日常命令统一用 `cf`。
+
 ### 1. 登录 Cloudflare
 
 ```bash
-npx wrangler login
+npx cf auth login
 ```
 
-### 2. 首次部署
+### 2. 准备网页密码
 
 ```bash
-npm run deploy
+cp .dev.vars.example .dev.vars
+# 编辑 .dev.vars，填入 BASIC_USER / BASIC_PASS
+```
+
+`.dev.vars` 已在 `.gitignore` 中，不会提交。部署时通过
+`cf deploy --secrets-file` 把它作为 Worker secrets 上传。
+
+### 3. 首次部署
+
+```bash
+npm run build
+npx cf deploy --secrets-file .dev.vars
 ```
 
 第一次部署会创建 Worker，并打印地址，格式为：
@@ -131,21 +146,12 @@ https://<Worker 名>.<账号 workers.dev 子域>.workers.dev
 `https://picx.<你的账号子域>.workers.dev`。当前部署的账号子域是 `zhi-moe`，
 地址为 `https://picx.zhi-moe.workers.dev`。
 
-> 首次部署时还没有网页密码，访问会返回
-> `500 Auth is not configured.`，这是正常的保护行为。下一步设置密码。
-
-### 3. 设置网页登录密码
-
-**必须在 Worker 已存在后执行**，所以先部署再设置：
-
-```bash
-npx wrangler secret put BASIC_USER    # 例如 me
-npx wrangler secret put BASIC_PASS    # 输入长随机密码
-```
-
-- 请在**交互式终端**里运行，隐藏输入才能正确写入。
-- 设置后立即生效，不需要重新部署。
-- 两个 secret 没齐之前，Worker 不会提供任何页面。
+> 如果部署时没有带 `--secrets-file`，访问会返回
+> `500 Auth is not configured.`。补上密码后重新部署即可。
+>
+> 修改密码：编辑 `.dev.vars`，再执行一次
+> `npm run build && npx cf deploy --secrets-file .dev.vars`。
+> 只更新代码时直接运行 `npm run deploy`。
 
 ### 4. 访问
 
@@ -156,7 +162,7 @@ npx wrangler secret put BASIC_PASS    # 输入长随机密码
 
 URL 规则是 `<Worker 名>.<账号子域>.workers.dev`：
 
-- **Worker 名**在 `wrangler.jsonc` 里，每个 Worker 一个。
+- **Worker 名**在 `cloudflare.config.ts` 的 `worker.name` 里，每个 Worker 一个。
 - **账号子域**是 Cloudflare 账号级的，所有 Worker 共用；在
   Dashboard → Workers & Pages → **Your subdomain** → **Change** 修改。
 - 修改账号子域会改变该账号下所有 Worker 的 workers.dev 地址。
@@ -193,10 +199,12 @@ URL 规则是 `<Worker 名>.<账号子域>.workers.dev`：
 ## 项目结构
 
 ```
-src/lib/        links、WebP 转换、GitHub API、本地设置
-src/components/ 上传、图库、设置、提示、复制按钮
-worker/         Basic Auth + 静态资源
-tests/          纯函数测试（Node test runner）
+cloudflare.config.ts  Worker 名称、入口、兼容日期、静态资源绑定
+wrangler.config.ts    Wrangler bundler 的构建设置（静态资源目录）
+src/lib/              links、WebP 转换、GitHub API、本地设置
+src/components/       上传、图库、设置、提示、复制按钮
+worker/               Basic Auth + 静态资源
+tests/                纯函数测试（Node test runner）
 ```
 
 ## License
